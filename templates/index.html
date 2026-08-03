@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Academy - Enterprise EdTech Platform</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+</head>
+<body>
+
+    <!-- TOP INDICATOR BAR -->
+    <header class="navbar" id="mainHeader" style="display: none;">
+        <div class="brand">
+            <div class="brand-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+            </div>
+            <span>English Academy</span>
+        </div>
+        
+        <div class="nav-stats">
+            <div class="stat-badge streak" title="Серия дней">
+                🔥 <span id="streakCount">0</span>
+            </div>
+            <div class="stat-badge lives" title="Жизни">
+                ❤️ <span id="livesCount">5</span>/5
+            </div>
+            <div class="stat-badge gems" title="Алмазы">
+                💎 <span id="gemsCount">0</span>
+            </div>
+            <div class="stat-badge xp" title="Опыт XP">
+                ⭐ <span id="xpCount">0</span>
+            </div>
+            <div class="stat-badge league" title="Текущая лига">
+                🏆 <span id="leagueBadgeText">Бронзовая</span>
+            </div>
+
+            <button class="theme-toggle-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Тема">
+                <svg id="sunIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                <svg id="moonIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display: none;"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <div class="main-container">
+
+        <!-- AUTH CONTAINER -->
+        <div id="authSection" class="auth-box">
+            <div style="font-size: 40px; margin-bottom: 12px;">🎓</div>
+            <h2 id="authTitle">Вход в English Academy</h2>
+            <p id="authSubtitle">Платформа адаптивного изучения академического английского языка</p>
+            
+            <form id="authForm" onsubmit="event.preventDefault(); handleAuth();">
+                <div class="input-group">
+                    <label for="usernameInput">Имя пользователя</label>
+                    <input type="text" id="usernameInput" class="input-field" placeholder="например, meir" required>
+                </div>
+                <div class="input-group">
+                    <label for="passwordInput">Пароль</label>
+                    <input type="password" id="passwordInput" class="input-field" placeholder="••••••••" required>
+                </div>
+                <button type="submit" id="authSubmitBtn" class="btn-primary">Войти в академию</button>
+            </form>
+
+            <div class="auth-toggle">
+                <span id="authToggleText">Ещё нет аккаунта? Зарегистрироваться</span>
+            </div>
+        </div>
+
+        <!-- APP CONTENT SECTION -->
+        <div id="appSection" style="display: none;">
+
+            <!-- VIEW 1: MODERN DASHBOARD (HOME) -->
+            <section id="homeView" class="view active">
+
+                <!-- SRS DAILY REPEAT CARD (REQ 7) -->
+                <div class="hero-card" id="srsDashboardBanner" style="display: none; background: linear-gradient(135deg, rgba(168, 85, 247, 0.12), rgba(59, 130, 246, 0.08)); border-color: #a855f7;">
+                    <div class="hero-info">
+                        <div style="font-size: 11px; font-weight: 800; color: #a855f7; text-transform: uppercase; margin-bottom: 4px;">🧠 Интервальное повторение (SRS)</div>
+                        <h2 id="srsDashBannerTitle">Сегодня нужно повторить: 0 слов</h2>
+                        <p id="srsDashBannerDesc">Повторите накопленные сложные слова по методу Лейтнера (до 90 дней)</p>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn-primary" id="srsDashBtn" style="width: auto; padding: 12px 24px; background: #a855f7;" onclick="switchView('srs')">
+                            Начать повторение 🧠
+                        </button>
+                    </div>
+                </div>
+
+                <!-- RESUME INCOMPLETE ACTIVE WORKOUT SESSION BANNER -->
+                <div class="hero-card" id="resumeSessionBanner" style="display: none; background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(59, 130, 246, 0.08)); border-color: var(--accent-green);">
+                    <div class="hero-info">
+                        <div style="font-size: 11px; font-weight: 800; color: var(--accent-green); text-transform: uppercase; margin-bottom: 4px;">☁️ Сохранённый недавний урок</div>
+                        <h2 id="resumeSessionTitle">Урок 1 (B1)</h2>
+                        <p id="resumeSessionDesc">Прогресс урока: 45% • Этап 2 из 4</p>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn-primary" style="width: auto; padding: 12px 24px; background: var(--accent-green);" onclick="resumeSavedWorkout()">
+                            ▶ Продолжить урок
+                        </button>
+                    </div>
+                </div>
+
+                <div class="hero-card" id="standardHeroCard">
+                    <div class="hero-info">
+                        <div style="font-size: 11px; font-weight: 700; color: var(--primary); text-transform: uppercase; margin-bottom: 4px;">Текущий урок</div>
+                        <h2 id="dashNextTitle">Урок 1: Основы общения</h2>
+                        <p>Уровень <span id="dashLevel">1</span> • <span id="dashXp">0</span> XP • <span id="dashLeague">Бронзовая Лига</span></p>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn-primary" style="width: auto; padding: 12px 24px;" onclick="startWorkout()">
+                            🚀 Начать урок
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PLACEMENT TEST BANNER FOR NEW USERS -->
+                <div class="chapter-card" id="placementBanner" style="display: none; background: rgba(59, 130, 246, 0.08); border-color: var(--primary);">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <div style="font-weight: 800; font-size: 15px; color: var(--primary);">🎯 Определение уровня (Placement Test)</div>
+                            <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Пройдите экспресс-тест, чтобы сразу открыть уровень B2 или C1 без повторения легких слов</div>
+                        </div>
+                        <button class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 12px;" onclick="startPlacementTest()">Пройти тест 🎯</button>
+                    </div>
+                </div>
+
+                <div class="chapter-card">
+                    <div class="chapter-title">🎯 Ежедневные задания</div>
+                    <div id="dashQuestsList"></div>
+                </div>
+
+                <!-- MINIMALIST GITHUB-STYLE ACTIVITY HEATMAP -->
+                <div class="heatmap-card">
+                    <div class="heatmap-title">
+                        <span>📊 Календарь активности (последние 60 дней)</span>
+                        <span style="font-size: 11px; color: var(--text-muted);">Меньше ░ ▒ ▓ █ Больше</span>
+                    </div>
+                    <div class="heatmap-grid" id="heatmapGrid"></div>
+                </div>
+
+                <div class="chapter-card">
+                    <div class="chapter-title" style="display: flex; justify-content: space-between; align-items: center;">
+                        <span>🏆 Последние достижения</span>
+                        <button class="btn-primary" style="padding: 4px 10px; font-size: 11px; width: auto;" onclick="switchView('profile')">Все достижения ➔</button>
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px;" id="dashAchGrid"></div>
+                </div>
+
+                <div class="chapter-card">
+                    <div class="chapter-title">📈 Прогресс курса</div>
+                    <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 8px;">
+                        <span>Изучено слов: <strong id="dashWordsLearned">0</strong> / <span id="dashTotalWords">0</span></span>
+                        <span id="dashProgressPct">0%</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-fill" id="dashProgressBarFill" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div class="chapter-card">
+                    <div class="chapter-title">🧠 Следующее повторение (SRS)</div>
+                    <div id="dashSrsCard"></div>
+                </div>
+            </section>
+
+            <!-- VIEW 2: ADULT VERTICAL COURSES MAP -->
+            <section id="coursesView" class="view">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <h2>Карта обучения</h2>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn-primary" id="lvlBtnB1" style="width: auto; padding: 8px 18px;" onclick="selectCourseLevel('B1')">B1</button>
+                        <button class="btn-primary" id="lvlBtnB2" style="width: auto; padding: 8px 18px; background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="selectCourseLevel('B2')">B2</button>
+                        <button class="btn-primary" id="lvlBtnC1" style="width: auto; padding: 8px 18px; background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border-color);" onclick="selectCourseLevel('C1')">C1</button>
+                    </div>
+                </div>
+
+                <div id="coursesMapContainer"></div>
+            </section>
+
+            <!-- VIEW 3: DEDICATED SRS PAGE (REQ 2, 3, 4, 5, 6) -->
+            <section id="srsView" class="view">
+                <div class="chapter-card" style="background: linear-gradient(135deg, rgba(168, 85, 247, 0.08), rgba(59, 130, 246, 0.04)); border-color: #a855f7;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <h2 style="font-size: 22px; font-weight: 800; color: #a855f7;">🧠 Центр интервального повторения (SRS)</h2>
+                            <p style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">Сложные слова автоматически объединяются в тесты по 20 слов. Интервалы: 1 $\to$ 3 $\to$ 7 $\to$ 14 $\to$ 30 $\to$ 90 дней.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 12px; margin-bottom: 20px;">
+                    <div class="reward-pill" style="border-color: #a855f7; color: #a855f7;">Сложных слов: <strong id="srsTotalCount">0</strong></div>
+                    <div class="reward-pill" style="border-color: var(--primary); color: var(--primary);">Всего тестов: <strong id="srsTotalTests">0</strong></div>
+                </div>
+
+                <h3 style="margin-bottom: 14px;">📖 Тесты интервального повторения (по 20 слов)</h3>
+                <div id="srsGroupedTestsContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 24px;"></div>
+
+                <h3 style="margin-bottom: 12px;">📋 Список всех сложных слов</h3>
+                <div id="srsDifficultWordsList"></div>
+            </section>
+
+            <!-- VIEW 4: LEAGUES LEADERBOARD -->
+            <section id="leaguesView" class="view">
+                <div class="leaderboard-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                        <h2 id="leagueTitleDisplay">🏆 Бронзовая Лига</h2>
+                        <div id="leagueTimerText" style="font-size: 13px; font-weight: 600; color: var(--accent-xp);">⏳ 3 дн 12 ч</div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 12px; padding: 0 10px;">
+                        <span>Пользователь</span>
+                        <span>Недельный XP</span>
+                    </div>
+
+                    <div id="leagueListContainer"></div>
+                </div>
+            </section>
+
+            <!-- VIEW 5: STATISTICS PAGE -->
+            <section id="statsView" class="view">
+                <h2>Подробная статистика</h2>
+                <div class="stats-grid" id="statsCardsGrid">
+                    <div class="stat-card"><div class="stat-card-value" id="statWords">0</div><div class="stat-card-label">Изучено слов</div></div>
+                    <div class="stat-card"><div class="stat-card-value" id="statLessons">0</div><div class="stat-card-label">Пройдено уроков</div></div>
+                    <div class="stat-card"><div class="stat-card-value" id="statAccuracy">0%</div><div class="stat-card-label">Точность ответов</div></div>
+                    <div class="stat-card"><div class="stat-card-value" id="statTime">0.0с</div><div class="stat-card-label">Среднее время ответа</div></div>
+                </div>
+            </section>
+
+            <!-- VIEW 6: COSMETICS SHOP -->
+            <section id="shopView" class="view">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+                    <h2>Магазин предметов</h2>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="btn-primary" style="width: auto; padding: 6px 12px; font-size: 12px; background: var(--accent-red);" onclick="buyLives()">+ ❤️ Жизни (50 💎)</button>
+                        <button class="btn-primary" style="width: auto; padding: 6px 12px; font-size: 12px; background: var(--accent-streak);" onclick="buyFreeze()">❄️ Заморозка (50 💎)</button>
+                    </div>
+                </div>
+
+                <h3 style="margin: 20px 0 10px 0;">🎨 Темы оформления</h3>
+                <div class="shop-grid" id="themesShopGrid"></div>
+
+                <h3 style="margin: 20px 0 10px 0;">🐱 Аватары</h3>
+                <div class="shop-grid" id="avatarsShopGrid"></div>
+
+                <h3 style="margin: 20px 0 10px 0;">⭕ Рамки</h3>
+                <div class="shop-grid" id="bordersShopGrid"></div>
+
+                <h3 style="margin: 20px 0 10px 0;">🎓 Значки</h3>
+                <div class="shop-grid" id="badgesShopGrid"></div>
+
+                <h3 style="margin: 20px 0 10px 0;">🐉 Питомцы</h3>
+                <div class="shop-grid" id="petsShopGrid"></div>
+
+                <h3 style="margin: 20px 0 10px 0;">💥 Анимации</h3>
+                <div class="shop-grid" id="animShopGrid"></div>
+
+                <h3 style="margin: 20px 0 10px 0;">🔮 Эффекты</h3>
+                <div class="shop-grid" id="effectsShopGrid"></div>
+
+                <h3 style="margin: 20px 0 10px 0;">🌌 Фоны профиля</h3>
+                <div class="shop-grid" id="bgShopGrid"></div>
+            </section>
+
+            <!-- VIEW 7: USER PROFILE -->
+            <section id="profileView" class="view">
+                <div class="chapter-card">
+                    <div style="display: flex; align-items: center; gap: 18px; margin-bottom: 18px;">
+                        <div id="profileAvatarContainer"></div>
+                        <div>
+                            <h2 id="profileUsername" style="font-size: 22px;">Пользователь</h2>
+                            <div style="font-size: 13px; color: var(--text-secondary); margin-top: 2px;">Уровень <span id="profLevel">1</span> • <span id="profXp">0</span> XP • Курс <span id="profFavCourse">B1</span></div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 12px; margin-bottom: 20px;">
+                        <div class="reward-pill">Изучено: <strong id="profStatWords">0</strong></div>
+                        <div class="reward-pill">Уроков: <strong id="profStatLessons">0</strong></div>
+                        <div class="reward-pill">Серия: 🔥 <strong id="profStatStreak">0</strong></div>
+                    </div>
+
+                    <!-- SRS SUMMARY WIDGET IN PROFILE (REQ 2) -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: var(--bg-main); border: 1px solid #a855f7; border-radius: var(--radius-md); margin-bottom: 24px;">
+                        <div>
+                            <div style="font-size: 11px; font-weight: 800; color: #a855f7; text-transform: uppercase;">🧠 Интервальное повторение (SRS)</div>
+                            <div style="font-size: 15px; font-weight: 800; margin-top: 2px;">Сложных слов в очереди: <span id="profSrsCount" style="color: var(--accent-red);">0</span></div>
+                        </div>
+                        <button class="btn-primary" style="width: auto; padding: 8px 16px; font-size: 12px; background: #a855f7;" onclick="switchView('srs')">
+                            Перейти к повторению ➔
+                        </button>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                        <h3>👥 Друзья и Сообщество</h3>
+                        <button class="btn-primary" style="padding: 4px 12px; font-size: 11px; width: auto;" onclick="promptAddFriend()">+ Добавить друга</button>
+                    </div>
+                    <div id="friendsListContainer" style="margin-bottom: 24px;"></div>
+
+                    <h3 style="margin-bottom: 12px;">⭐ Избранные слова</h3>
+                    <div id="favoriteWordsList" style="margin-bottom: 24px;"></div>
+
+                    <h3 style="margin-bottom: 12px;">🏆 Достижения и награды</h3>
+                    <div id="profileAchievementsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;"></div>
+
+                    <button class="btn-primary" id="logoutBtn" style="margin-top: 24px; background: var(--accent-red);">Выйти из аккаунта</button>
+                </div>
+            </section>
+
+            <!-- VIEW 8: WORKOUT & QUIZ ENGINE -->
+            <section id="quizView" class="view">
+                <div id="questionContainer"></div>
+
+                <!-- DEDICATED WORKOUT COMPLETION SCREEN -->
+                <div id="workoutCompletionContainer" class="completion-card" style="display: none;">
+                    <div class="completion-medal" id="compMedalIcon">🥇</div>
+                    <h2 id="compTitle" style="font-size: 24px; font-weight: 800;">Урок завершен!</h2>
+                    <p style="color: var(--text-secondary); margin-top: 4px;">Отличный результат! Ваш словарный запас растёт.</p>
+
+                    <div class="stats-reward-pills">
+                        <div class="reward-pill" style="color: var(--accent-xp);" id="compXpPill">+150 XP</div>
+                        <div class="reward-pill" style="color: var(--accent-gem);" id="compGemsPill">+20 💎</div>
+                        <div class="reward-pill" style="color: var(--accent-green);">🔥 Серия +1</div>
+                    </div>
+
+                    <div style="background: var(--bg-main); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 16px; max-width: 360px; margin: 0 auto 24px auto; text-align: left; font-size: 13px;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span>Правильных ответов:</span>
+                            <strong id="compCorrectCount" style="color: var(--accent-green);">20 / 20</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                            <span>Ошибок:</span>
+                            <strong id="compErrorCount" style="color: var(--accent-red);">0</strong>
+                        </div>
+                        <div style="display: flex; justify-content: space-between;">
+                            <span>Точность:</span>
+                            <strong id="compAccuracyPct" style="color: var(--primary);">100%</strong>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; gap: 12px; max-width: 380px; margin: 0 auto;">
+                        <button class="btn-primary" style="flex: 1;" onclick="finishQuiz()">[Продолжить] ➔</button>
+                        <button class="btn-primary" style="flex: 1; background: var(--bg-main); border: 1px solid var(--border-color); color: var(--text-primary);" onclick="startAdaptiveReview()">[Повторить ошибки]</button>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- BOTTOM NAVIGATION FOR MOBILE -->
+    <nav class="bottom-nav" id="bottomNav" style="display: none;">
+        <button class="bottom-tab-btn active" data-tab="home">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span>Главная</span>
+        </button>
+        <button class="bottom-tab-btn" data-tab="courses">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+            <span>Карта</span>
+        </button>
+        <button class="bottom-tab-btn" data-tab="srs">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 4.44-2.04Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-4.44-2.04Z"/></svg>
+            <span>SRS</span>
+        </button>
+        <button class="bottom-tab-btn" data-tab="leagues">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></svg>
+            <span>Лига</span>
+        </button>
+        <button class="bottom-tab-btn" data-tab="stats">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span>Инфо</span>
+        </button>
+        <button class="bottom-tab-btn" data-tab="shop">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+            <span>Магазин</span>
+        </button>
+        <button class="bottom-tab-btn" data-tab="profile">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span>Профиль</span>
+        </button>
+    </nav>
+
+    <div id="toastContainer"></div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
