@@ -122,7 +122,12 @@ async function resumeSavedWorkout() {
         const wRes = await fetch(`/api/words/lesson-workout/${session.level_code}/${session.lesson_num}`, {
             headers: { 'Authorization': `Bearer ${token}` }
         });
-        if (!wRes.ok) return;
+        if (!wRes.ok) {
+            const errData = await wRes.json().catch(() => ({}));
+            showToast(`⚠️ Не удалось восстановить урок: ${errData.detail || 'Ошибка сервера'}`);
+            clearActiveCloudSession();
+            return;
+        }
 
         currentLessonData = await wRes.json();
         currentStageIndex = session.stage_index;
@@ -627,7 +632,11 @@ async function startSRSTestWorkout(testIndex) {
 
     try {
         const res = await fetch(`/api/words/srs-test-workout/${testIndex}`, { headers: { 'Authorization': `Bearer ${token}` } });
-        if (!res.ok) return;
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            showToast(`⚠️ ${errData.detail || 'Не удалось загрузить тест. Попробуйте позже.'}`);
+            return;
+        }
 
         currentLessonData = await res.json();
         currentStageIndex = 0;
@@ -756,9 +765,18 @@ async function startWorkoutForLessonDynamic(level, lessonNum) {
 
     try {
         const res = await fetch(`/api/words/lesson-workout/${level}/${lessonNum}`, { headers: { 'Authorization': `Bearer ${token}` } });
-        if (!res.ok) return;
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            showToast(`⚠️ Не удалось загрузить урок ${lessonNum} (${level}): ${errData.detail || 'Ошибка сервера. Попробуйте позже.'}`);
+            return;
+        }
 
         currentLessonData = await res.json();
+        if (!currentLessonData.stages || currentLessonData.stages.length === 0 || !currentLessonData.all_words || currentLessonData.all_words.length === 0) {
+            showToast('⚠️ Урок пуст — слова для этого урока ещё не загружены. Попробуйте другой урок.');
+            return;
+        }
+
         currentStageIndex = 0;
         currentStepIndex = 1;
         currentSubIndex = 0;
@@ -769,7 +787,10 @@ async function startWorkoutForLessonDynamic(level, lessonNum) {
         switchView('quiz');
         renderStageStep();
         saveActiveSessionToCloud();
-    } catch (err) { console.error(err); }
+    } catch (err) {
+        console.error(err);
+        showToast('⚠️ Ошибка сети. Проверьте подключение и попробуйте снова.');
+    }
 }
 
 function renderStageStep() {

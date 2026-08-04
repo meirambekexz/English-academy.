@@ -108,6 +108,279 @@ def seed_admin_user():
         db.commit()
 
 
+# ==================== AUTO-SEED WORDS & REFERENCE DATA ON STARTUP ====================
+
+@app.on_event("startup")
+def seed_words_if_empty():
+    """Auto-populate words, quests, achievements & bots when DB is empty (e.g. fresh Render deploy)."""
+    import os
+    db = next(get_db())
+
+    word_count = db.query(models.Word).count()
+    if word_count > 0:
+        db.close()
+        return
+
+    print("[STARTUP] Words table is empty — seeding data...")
+
+    # --- 1) Try parsing PDFs if available ---
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    dir_files = os.listdir(base_dir)
+    b1_path = next((os.path.join(base_dir, f) for f in dir_files if 'B1' in f and f.endswith('.pdf')), None)
+    b2_path = next((os.path.join(base_dir, f) for f in dir_files if 'B2' in f and f.endswith('.pdf')), None)
+    c1_path = next((os.path.join(base_dir, f) for f in dir_files if 'C1' in f and f.endswith('.pdf')), None)
+
+    parsed_words = []
+    try:
+        import pypdf, re as _re
+
+        def _parse_pdf(filepath, level):
+            reader = pypdf.PdfReader(filepath)
+            text = ""
+            for page in reader.pages:
+                t = page.extract_text()
+                if t: text += t + "\n"
+            pattern = _re.compile(r'^\s*\d*\s*([A-Za-z\s\-\'/]+?)\s+(\/[^/]+\/)?\s*(.+)$')
+            results = []
+            for line in text.split("\n"):
+                line = line.strip()
+                if not line: continue
+                m = pattern.match(line)
+                if m:
+                    w_en = m.group(1).strip()
+                    phonetic = m.group(2).strip() if m.group(2) else None
+                    t_ru = m.group(3).strip()
+                    if w_en and t_ru and _re.match(r'^[A-Za-z\s\-\']+$', w_en) and len(w_en) > 1:
+                        results.append({"word_en": w_en, "translation_ru": t_ru, "phonetic": phonetic, "level": level, "example_sentence": f"Example sentence with '{w_en}'."})
+            return results
+
+        if b1_path and os.path.exists(b1_path): parsed_words.extend(_parse_pdf(b1_path, "B1"))
+        if b2_path and os.path.exists(b2_path): parsed_words.extend(_parse_pdf(b2_path, "B2"))
+        if c1_path and os.path.exists(c1_path): parsed_words.extend(_parse_pdf(c1_path, "C1"))
+        print(f"[STARTUP] Parsed {len(parsed_words)} words from PDFs.")
+    except Exception as e:
+        print(f"[STARTUP] PDF parsing failed ({e}), falling back to hardcoded sample words.")
+        parsed_words = []
+
+    # --- 2) Fallback: hardcoded sample words if PDFs not available ---
+    if len(parsed_words) < 20:
+        print("[STARTUP] Using hardcoded sample word set.")
+        sample_b1 = [
+            ("abandon", "покидать", "/əˈbændən/"), ("ability", "способность", "/əˈbɪləti/"),
+            ("able", "способный", "/ˈeɪbl/"), ("about", "о, около", "/əˈbaʊt/"),
+            ("above", "выше, над", "/əˈbʌv/"), ("abroad", "за границей", "/əˈbrɔːd/"),
+            ("absence", "отсутствие", "/ˈæbsəns/"), ("absolute", "абсолютный", "/ˈæbsəluːt/"),
+            ("absorb", "поглощать", "/əbˈzɔːrb/"), ("abstract", "абстрактный", "/ˈæbstrækt/"),
+            ("abuse", "злоупотребление", "/əˈbjuːs/"), ("academic", "академический", "/ˌækəˈdemɪk/"),
+            ("accept", "принимать", "/əkˈsept/"), ("access", "доступ", "/ˈækses/"),
+            ("accident", "несчастный случай", "/ˈæksɪdənt/"), ("accompany", "сопровождать", "/əˈkʌmpəni/"),
+            ("accomplish", "выполнять", "/əˈkʌmplɪʃ/"), ("account", "счёт, аккаунт", "/əˈkaʊnt/"),
+            ("accurate", "точный", "/ˈækjərət/"), ("achieve", "достигать", "/əˈtʃiːv/"),
+            ("acknowledge", "признавать", "/əkˈnɒlɪdʒ/"), ("acquire", "приобретать", "/əˈkwaɪər/"),
+            ("across", "через, поперёк", "/əˈkrɒs/"), ("act", "действовать", "/ækt/"),
+            ("action", "действие", "/ˈækʃən/"), ("active", "активный", "/ˈæktɪv/"),
+            ("activity", "деятельность", "/ækˈtɪvəti/"), ("actual", "фактический", "/ˈæktʃuəl/"),
+            ("actually", "на самом деле", "/ˈæktʃuəli/"), ("adapt", "адаптировать", "/əˈdæpt/"),
+            ("add", "добавлять", "/æd/"), ("addition", "дополнение", "/əˈdɪʃən/"),
+            ("additional", "дополнительный", "/əˈdɪʃənl/"), ("address", "адрес", "/əˈdres/"),
+            ("adequate", "достаточный", "/ˈædɪkwət/"), ("adjust", "регулировать", "/əˈdʒʌst/"),
+            ("administration", "администрация", "/ədˌmɪnɪˈstreɪʃn/"), ("admire", "восхищаться", "/ədˈmaɪər/"),
+            ("admit", "признавать", "/ədˈmɪt/"), ("adopt", "усыновлять, принимать", "/əˈdɒpt/"),
+            ("adult", "взрослый", "/ˈædʌlt/"), ("advance", "прогресс", "/ədˈvɑːns/"),
+            ("advantage", "преимущество", "/ədˈvɑːntɪdʒ/"), ("adventure", "приключение", "/ədˈventʃər/"),
+            ("advertise", "рекламировать", "/ˈædvətaɪz/"), ("advice", "совет", "/ədˈvaɪs/"),
+            ("advise", "советовать", "/ədˈvaɪz/"), ("affair", "дело", "/əˈfeər/"),
+            ("affect", "влиять", "/əˈfekt/"), ("afford", "позволить себе", "/əˈfɔːrd/"),
+            ("afraid", "испуганный", "/əˈfreɪd/"), ("after", "после", "/ˈɑːftər/"),
+            ("afternoon", "день (после обеда)", "/ˌɑːftərˈnuːn/"), ("again", "снова", "/əˈɡen/"),
+            ("against", "против", "/əˈɡenst/"), ("age", "возраст", "/eɪdʒ/"),
+            ("agency", "агентство", "/ˈeɪdʒənsi/"), ("agent", "агент", "/ˈeɪdʒənt/"),
+            ("agree", "соглашаться", "/əˈɡriː/"), ("agreement", "соглашение", "/əˈɡriːmənt/"),
+            ("ahead", "впереди", "/əˈhed/"), ("aid", "помощь", "/eɪd/"),
+            ("aim", "цель", "/eɪm/"), ("air", "воздух", "/eər/"),
+            ("allow", "позволять", "/əˈlaʊ/"), ("almost", "почти", "/ˈɔːlməʊst/"),
+            ("alone", "один", "/əˈləʊn/"), ("along", "вдоль", "/əˈlɒŋ/"),
+            ("already", "уже", "/ɔːlˈredi/"), ("also", "также", "/ˈɔːlsəʊ/"),
+            ("alternative", "альтернатива", "/ɔːlˈtɜːrnətɪv/"), ("although", "хотя", "/ɔːlˈðəʊ/"),
+            ("always", "всегда", "/ˈɔːlweɪz/"), ("amazing", "удивительный", "/əˈmeɪzɪŋ/"),
+            ("ambition", "амбиция", "/æmˈbɪʃn/"), ("amount", "количество", "/əˈmaʊnt/"),
+            ("amuse", "развлекать", "/əˈmjuːz/"), ("analysis", "анализ", "/əˈnæləsɪs/"),
+            ("ancient", "древний", "/ˈeɪnʃənt/"), ("anger", "гнев", "/ˈæŋɡər/"),
+            ("angle", "угол", "/ˈæŋɡl/"), ("angry", "злой", "/ˈæŋɡri/"),
+            ("animal", "животное", "/ˈænɪml/"), ("announce", "объявлять", "/əˈnaʊns/"),
+            ("annual", "ежегодный", "/ˈænjuəl/"), ("another", "другой", "/əˈnʌðər/"),
+            ("answer", "ответ", "/ˈɑːnsər/"), ("anxiety", "тревога", "/æŋˈzaɪəti/"),
+            ("anxious", "тревожный", "/ˈæŋkʃəs/"), ("anybody", "кто-нибудь", "/ˈenibɒdi/"),
+            ("anyway", "в любом случае", "/ˈeniweɪ/"), ("apart", "отдельно", "/əˈpɑːrt/"),
+            ("apartment", "квартира", "/əˈpɑːrtmənt/"), ("apparent", "очевидный", "/əˈpærənt/"),
+            ("appeal", "призыв", "/əˈpiːl/"), ("appear", "появляться", "/əˈpɪər/"),
+            ("appearance", "внешность", "/əˈpɪərəns/"), ("apply", "применять", "/əˈplaɪ/"),
+            ("appoint", "назначать", "/əˈpɔɪnt/"), ("appreciate", "ценить", "/əˈpriːʃieɪt/"),
+            ("approach", "подход", "/əˈprəʊtʃ/"), ("appropriate", "подходящий", "/əˈprəʊpriət/"),
+            ("approve", "одобрять", "/əˈpruːv/"), ("area", "область", "/ˈeəriə/"),
+            ("argue", "спорить", "/ˈɑːɡjuː/"), ("argument", "спор", "/ˈɑːɡjumənt/"),
+            ("arise", "возникать", "/əˈraɪz/"), ("arrange", "организовать", "/əˈreɪndʒ/"),
+            ("arrest", "арестовать", "/əˈrest/"), ("arrive", "прибывать", "/əˈraɪv/"),
+            ("article", "статья", "/ˈɑːrtɪkl/"), ("artificial", "искусственный", "/ˌɑːrtɪˈfɪʃl/"),
+        ]
+        sample_b2 = [
+            ("abolish", "отменять", "/əˈbɒlɪʃ/"), ("abundance", "изобилие", "/əˈbʌndəns/"),
+            ("accelerate", "ускорять", "/əkˈseləreɪt/"), ("accumulate", "накапливать", "/əˈkjuːmjəleɪt/"),
+            ("accusation", "обвинение", "/ˌækjuˈzeɪʃn/"), ("acknowledge", "признавать", "/əkˈnɒlɪdʒ/"),
+            ("acquisition", "приобретение", "/ˌækwɪˈzɪʃn/"), ("adequate", "достаточный", "/ˈædɪkwət/"),
+            ("adjacent", "соседний", "/əˈdʒeɪsnt/"), ("advocate", "защитник", "/ˈædvəkət/"),
+            ("allegation", "утверждение", "/ˌæləˈɡeɪʃn/"), ("alleviate", "облегчать", "/əˈliːvieɪt/"),
+            ("allocate", "выделять", "/ˈæləkeɪt/"), ("ambiguous", "двусмысленный", "/æmˈbɪɡjuəs/"),
+            ("amendment", "поправка", "/əˈmendmənt/"), ("anticipate", "предвидеть", "/ænˈtɪsɪpeɪt/"),
+            ("apparatus", "аппарат", "/ˌæpəˈreɪtəs/"), ("apprehend", "задерживать", "/ˌæprɪˈhend/"),
+            ("arbitrary", "произвольный", "/ˈɑːrbɪtrəri/"), ("assert", "утверждать", "/əˈsɜːrt/"),
+            ("asset", "актив", "/ˈæset/"), ("assign", "назначать", "/əˈsaɪn/"),
+            ("assumption", "предположение", "/əˈsʌmpʃn/"), ("assurance", "гарантия", "/əˈʃʊərəns/"),
+            ("attain", "достигать", "/əˈteɪn/"), ("attribute", "свойство", "/ˈætrɪbjuːt/"),
+            ("authentic", "подлинный", "/ɔːˈθentɪk/"), ("authorize", "уполномочивать", "/ˈɔːθəraɪz/"),
+            ("autonomous", "автономный", "/ɔːˈtɒnəməs/"), ("avert", "предотвращать", "/əˈvɜːrt/"),
+            ("benchmark", "эталон", "/ˈbentʃmɑːrk/"), ("bias", "предвзятость", "/ˈbaɪəs/"),
+            ("breach", "нарушение", "/briːtʃ/"), ("burden", "бремя", "/ˈbɜːrdn/"),
+            ("bureaucracy", "бюрократия", "/bjʊˈrɒkrəsi/"), ("capability", "возможность", "/ˌkeɪpəˈbɪləti/"),
+            ("catalyst", "катализатор", "/ˈkætəlɪst/"), ("cease", "прекращать", "/siːs/"),
+            ("chronic", "хронический", "/ˈkrɒnɪk/"), ("circumstance", "обстоятельство", "/ˈsɜːrkəmstæns/"),
+            ("civic", "гражданский", "/ˈsɪvɪk/"), ("coherent", "связный", "/kəʊˈhɪərənt/"),
+            ("coincide", "совпадать", "/ˌkəʊɪnˈsaɪd/"), ("collaborate", "сотрудничать", "/kəˈlæbəreɪt/"),
+            ("commodity", "товар", "/kəˈmɒdəti/"), ("compelling", "убедительный", "/kəmˈpelɪŋ/"),
+            ("compensate", "компенсировать", "/ˈkɒmpenseɪt/"), ("complement", "дополнение", "/ˈkɒmplɪmənt/"),
+            ("comply", "соблюдать", "/kəmˈplaɪ/"), ("comprise", "включать", "/kəmˈpraɪz/"),
+            ("concede", "уступать", "/kənˈsiːd/"), ("conceive", "задумывать", "/kənˈsiːv/"),
+            ("concrete", "конкретный", "/ˈkɒŋkriːt/"), ("condemn", "осуждать", "/kənˈdem/"),
+            ("confine", "ограничивать", "/kənˈfaɪn/"), ("conform", "соответствовать", "/kənˈfɔːrm/"),
+            ("confront", "противостоять", "/kənˈfrʌnt/"), ("congregation", "собрание", "/ˌkɒŋɡrɪˈɡeɪʃn/"),
+            ("consensus", "консенсус", "/kənˈsensəs/"), ("consent", "согласие", "/kənˈsent/"),
+            ("consequence", "последствие", "/ˈkɒnsɪkwəns/"), ("conservation", "сохранение", "/ˌkɒnsəˈveɪʃn/"),
+            ("constitute", "составлять", "/ˈkɒnstɪtjuːt/"), ("constraint", "ограничение", "/kənˈstreɪnt/"),
+            ("contemplate", "созерцать", "/ˈkɒntəmpleɪt/"), ("contend", "утверждать", "/kənˈtend/"),
+            ("contradict", "противоречить", "/ˌkɒntrəˈdɪkt/"), ("controversy", "полемика", "/ˈkɒntrəvɜːrsi/"),
+            ("convene", "созывать", "/kənˈviːn/"), ("conventional", "обычный", "/kənˈvenʃənl/"),
+            ("conversion", "преобразование", "/kənˈvɜːrʃn/"), ("convey", "передавать", "/kənˈveɪ/"),
+            ("cooperate", "сотрудничать", "/kəʊˈɒpəreɪt/"), ("corporate", "корпоративный", "/ˈkɔːrpərət/"),
+            ("correlation", "корреляция", "/ˌkɒrəˈleɪʃn/"), ("correspond", "соответствовать", "/ˌkɒrɪˈspɒnd/"),
+            ("counterpart", "аналог", "/ˈkaʊntəpɑːrt/"), ("credible", "достоверный", "/ˈkredɪbl/"),
+            ("criterion", "критерий", "/kraɪˈtɪəriən/"), ("crucial", "решающий", "/ˈkruːʃl/"),
+            ("cumulative", "совокупный", "/ˈkjuːmjələtɪv/"), ("currency", "валюта", "/ˈkʌrənsi/"),
+            ("customary", "обычный", "/ˈkʌstəməri/"), ("deadline", "крайний срок", "/ˈdedlaɪn/"),
+            ("debris", "обломки", "/ˈdebriː/"), ("decade", "десятилетие", "/ˈdekeɪd/"),
+            ("decisive", "решающий", "/dɪˈsaɪsɪv/"), ("decline", "снижение", "/dɪˈklaɪn/"),
+            ("deficiency", "дефицит", "/dɪˈfɪʃnsi/"), ("deficit", "дефицит", "/ˈdefɪsɪt/"),
+            ("deliberate", "намеренный", "/dɪˈlɪbərət/"), ("demographic", "демографический", "/ˌdeməˈɡræfɪk/"),
+            ("denial", "отказ", "/dɪˈnaɪəl/"), ("depict", "изображать", "/dɪˈpɪkt/"),
+            ("deploy", "развёртывать", "/dɪˈplɔɪ/"), ("derive", "получать", "/dɪˈraɪv/"),
+            ("designate", "обозначать", "/ˈdezɪɡneɪt/"), ("deter", "удерживать", "/dɪˈtɜːr/"),
+            ("deteriorate", "ухудшаться", "/dɪˈtɪəriəreɪt/"), ("devise", "изобретать", "/dɪˈvaɪz/"),
+            ("diminish", "уменьшать", "/dɪˈmɪnɪʃ/"), ("disclose", "раскрывать", "/dɪsˈkləʊz/"),
+            ("discourse", "дискурс", "/ˈdɪskɔːrs/"), ("discrepancy", "расхождение", "/dɪsˈkrepənsi/"),
+        ]
+        sample_c1 = [
+            ("aberration", "отклонение", "/ˌæbəˈreɪʃn/"), ("abstinence", "воздержание", "/ˈæbstɪnəns/"),
+            ("accolade", "награда", "/ˈækəleɪd/"), ("acrimonious", "язвительный", "/ˌækrɪˈməʊniəs/"),
+            ("admonish", "предостерегать", "/ədˈmɒnɪʃ/"), ("adversary", "противник", "/ˈædvəsəri/"),
+            ("affluent", "состоятельный", "/ˈæfluənt/"), ("aggravate", "усугублять", "/ˈæɡrəveɪt/"),
+            ("allegiance", "верность", "/əˈliːdʒəns/"), ("allude", "намекать", "/əˈluːd/"),
+            ("altruism", "альтруизм", "/ˈæltruɪzəm/"), ("amalgamate", "объединять", "/əˈmælɡəmeɪt/"),
+            ("amenable", "сговорчивый", "/əˈmiːnəbl/"), ("analogy", "аналогия", "/əˈnælədʒi/"),
+            ("anarchy", "анархия", "/ˈænərki/"), ("anomaly", "аномалия", "/əˈnɒməli/"),
+            ("antagonist", "антагонист", "/ænˈtæɡənɪst/"), ("apathy", "апатия", "/ˈæpəθi/"),
+            ("appease", "умиротворять", "/əˈpiːz/"), ("arbitrary", "произвольный", "/ˈɑːrbɪtrəri/"),
+            ("ardent", "пылкий", "/ˈɑːrdnt/"), ("articulate", "чёткий", "/ɑːrˈtɪkjələt/"),
+            ("ascertain", "выяснять", "/ˌæsəˈteɪn/"), ("aspire", "стремиться", "/əˈspaɪər/"),
+            ("astute", "проницательный", "/əˈstjuːt/"), ("attrition", "истощение", "/əˈtrɪʃn/"),
+            ("audacious", "дерзкий", "/ɔːˈdeɪʃəs/"), ("augment", "увеличивать", "/ɔːɡˈment/"),
+            ("auspicious", "благоприятный", "/ɔːˈspɪʃəs/"), ("austere", "строгий", "/ɒˈstɪər/"),
+            ("belligerent", "воинственный", "/bəˈlɪdʒərənt/"), ("benevolent", "доброжелательный", "/bəˈnevələnt/"),
+            ("blatant", "вопиющий", "/ˈbleɪtnt/"), ("brevity", "краткость", "/ˈbrevəti/"),
+            ("candid", "откровенный", "/ˈkændɪd/"), ("capitulate", "капитулировать", "/kəˈpɪtʃuleɪt/"),
+            ("capricious", "капризный", "/kəˈprɪʃəs/"), ("clandestine", "тайный", "/klænˈdestɪn/"),
+            ("coerce", "принуждать", "/kəʊˈɜːrs/"), ("cogent", "убедительный", "/ˈkəʊdʒənt/"),
+            ("commensurate", "соразмерный", "/kəˈmenʃərət/"), ("compel", "вынуждать", "/kəmˈpel/"),
+            ("complacent", "самодовольный", "/kəmˈpleɪsnt/"), ("complicit", "соучастный", "/kəmˈplɪsɪt/"),
+            ("concession", "уступка", "/kənˈseʃn/"), ("condone", "мириться", "/kənˈdəʊn/"),
+            ("conjecture", "предположение", "/kənˈdʒektʃər/"), ("connivance", "попустительство", "/kəˈnaɪvəns/"),
+            ("conscientious", "добросовестный", "/ˌkɒnʃiˈenʃəs/"), ("consortium", "консорциум", "/kənˈsɔːrtiəm/"),
+            ("construe", "толковать", "/kənˈstruː/"), ("contentious", "спорный", "/kənˈtenʃəs/"),
+            ("contingency", "непредвиденная ситуация", "/kənˈtɪndʒənsi/"), ("contrite", "раскаивающийся", "/ˈkɒntraɪt/"),
+            ("conundrum", "загадка", "/kəˈnʌndrəm/"), ("corroborate", "подтверждать", "/kəˈrɒbəreɪt/"),
+            ("credulous", "доверчивый", "/ˈkredjələs/"), ("culminate", "достигать кульминации", "/ˈkʌlmɪneɪt/"),
+            ("cynical", "циничный", "/ˈsɪnɪkl/"), ("debilitate", "ослаблять", "/dɪˈbɪlɪteɪt/"),
+            ("decorum", "приличие", "/dɪˈkɔːrəm/"), ("deference", "почтение", "/ˈdefərəns/"),
+            ("delineate", "очерчивать", "/dɪˈlɪnieɪt/"), ("delusion", "заблуждение", "/dɪˈluːʒn/"),
+            ("demeanor", "поведение", "/dɪˈmiːnər/"), ("denounce", "осуждать", "/dɪˈnaʊns/"),
+            ("deplete", "истощать", "/dɪˈpliːt/"), ("deprecate", "осуждать", "/ˈdeprɪkeɪt/"),
+            ("deride", "высмеивать", "/dɪˈraɪd/"), ("despondent", "подавленный", "/dɪˈspɒndənt/"),
+            ("deter", "сдерживать", "/dɪˈtɜːr/"), ("detrimental", "вредный", "/ˌdetrɪˈmentl/"),
+            ("deviate", "отклоняться", "/ˈdiːvieɪt/"), ("dilemma", "дилемма", "/dɪˈlemə/"),
+            ("diligent", "усердный", "/ˈdɪlɪdʒənt/"), ("discern", "различать", "/dɪˈsɜːrn/"),
+            ("disdain", "презрение", "/dɪsˈdeɪn/"), ("disparage", "принижать", "/dɪˈspærɪdʒ/"),
+            ("disparate", "несопоставимый", "/ˈdɪspərət/"), ("disseminate", "распространять", "/dɪˈsemɪneɪt/"),
+            ("dissent", "несогласие", "/dɪˈsent/"), ("divulge", "разглашать", "/daɪˈvʌldʒ/"),
+            ("dogmatic", "догматичный", "/dɒɡˈmætɪk/"), ("dubious", "сомнительный", "/ˈdjuːbiəs/"),
+        ]
+
+        for en, ru, ph in sample_b1:
+            parsed_words.append({"word_en": en, "translation_ru": ru, "phonetic": ph, "level": "B1", "example_sentence": f"Example sentence with '{en}'."})
+        for en, ru, ph in sample_b2:
+            parsed_words.append({"word_en": en, "translation_ru": ru, "phonetic": ph, "level": "B2", "example_sentence": f"Example sentence with '{en}'."})
+        for en, ru, ph in sample_c1:
+            parsed_words.append({"word_en": en, "translation_ru": ru, "phonetic": ph, "level": "C1", "example_sentence": f"Example sentence with '{en}'."})
+
+    # --- 3) Insert words into DB ---
+    for w in parsed_words:
+        db.add(models.Word(
+            word_en=w["word_en"], translation_ru=w["translation_ru"],
+            phonetic=w["phonetic"], level=w["level"], example_sentence=w["example_sentence"]
+        ))
+    db.commit()
+    print(f"[STARTUP] Inserted {len(parsed_words)} words into DB.")
+
+    # --- 4) Seed quests if empty ---
+    if db.query(models.DailyQuest).count() == 0:
+        quests = [
+            models.DailyQuest(title="Изучи 20 слов", description="Изучите 20 новых слов", target_count=20, gem_reward=20, xp_reward=30),
+            models.DailyQuest(title="Ответь правильно 30 раз", description="Дайте 30 правильных ответов", target_count=30, gem_reward=25, xp_reward=40),
+            models.DailyQuest(title="Пройди тест", description="Завершите любой тест на медаль", target_count=1, gem_reward=30, xp_reward=50),
+            models.DailyQuest(title="Не ошибись 15 раз подряд", description="Ответьте правильно 15 раз подряд", target_count=15, gem_reward=25, xp_reward=35),
+            models.DailyQuest(title="Повтори сложные слова", description="Повторите 10 сложных слов", target_count=10, gem_reward=20, xp_reward=30),
+        ]
+        for q in quests: db.add(q)
+        db.commit()
+        print("[STARTUP] Seeded daily quests.")
+
+    # --- 5) Seed achievements if empty ---
+    if db.query(models.Achievement).count() == 0:
+        achievements = [
+            models.Achievement(title="Первый урок", description="Завершите ваш самый первый урок в академии", icon="🎓", gem_reward=30),
+            models.Achievement(title="100 слов", description="Изучите или повторите 100 английских слов", icon="📖", gem_reward=50),
+            models.Achievement(title="500 слов", description="Изучите или повторите 500 английских слов", icon="📚", gem_reward=100),
+            models.Achievement(title="1000 слов", description="Изучите или повторите 1000 английских слов", icon="🧠", gem_reward=200),
+            models.Achievement(title="5000 слов", description="Изучите или повторите 5000 английских слов", icon="🏆", gem_reward=500),
+            models.Achievement(title="7 дней подряд", description="Занимайтесь каждый день 7 дней подряд", icon="🔥", gem_reward=70),
+            models.Achievement(title="30 дней подряд", description="Занимайтесь каждый день 30 дней подряд", icon="⚡", gem_reward=300),
+            models.Achievement(title="100 ответов подряд", description="Дайте 100 правильных ответов подряд", icon="🎯", gem_reward=150),
+            models.Achievement(title="Первый уровень", description="Достигните 2-го уровня аккаунта", icon="⭐", gem_reward=40),
+            models.Achievement(title="Алмазная лига", description="Выйдите в высшую Алмазную лигу", icon="💎", gem_reward=400),
+        ]
+        for a in achievements: db.add(a)
+        db.commit()
+        print("[STARTUP] Seeded achievements.")
+
+    # --- 6) Seed league bots if empty ---
+    if db.query(models.LeagueBot).count() == 0:
+        bot_names = ["Alex_Pro", "Elena_ENG", "John_Polyglot", "Sarah_Master", "Dmitry_B2", "Kate_C1", "Michael_XP", "Anna_Smart", "Victor_Top"]
+        for idx, bname in enumerate(bot_names, start=1):
+            db.add(models.LeagueBot(username=bname, avatar_id="cat", border_id="default", league=1, weekly_xp=150 + idx * 45))
+        db.commit()
+        print("[STARTUP] Seeded league bots.")
+
+    db.close()
+    print("[STARTUP] Database initialization complete!")
+
+
 def calculate_user_level(xp: int) -> int:
     return (xp // 100) + 1
 
